@@ -1,0 +1,879 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Donor Journeys</title>
+<style>
+  /*
+    Layout: a fixed left control rail (threshold, stats, legend, view toggle)
+    beside a full-bleed canvas stage. On phone width the rail stacks above
+    the stage. Dark-first: thin amber trajectory lines read as "giving over
+    time" and glow convincingly against a near-black ground; a lighter
+    equivalent ships for explicit light mode / print.
+  */
+  :root {
+    --bg: #15100c;
+    --panel: #1d1611;
+    --panel-2: #241b15;
+    --fg: #f3ece3;
+    --muted: #a99785;
+    --faint: #6e5f52;
+    --accent: #ff8a4c;
+    --accent-dim: #c1440e;
+    --line: rgba(255, 138, 76, 0.09);
+    --line-strong: rgba(255, 138, 76, 0.22);
+    --grid: rgba(255, 255, 255, 0.07);
+    --border: rgba(255, 255, 255, 0.10);
+    --glow: rgba(255, 150, 90, 0.65);
+    color-scheme: dark;
+  }
+  :root[data-theme="light"] {
+    --bg: #faf6f1;
+    --panel: #ffffff;
+    --panel-2: #f1ebe3;
+    --fg: #241a12;
+    --muted: #7a6a5a;
+    --faint: #b6a795;
+    --accent: #c1440e;
+    --accent-dim: #c1440e;
+    --line: rgba(193, 68, 14, 0.10);
+    --line-strong: rgba(193, 68, 14, 0.30);
+    --grid: rgba(36, 26, 18, 0.08);
+    --border: rgba(36, 26, 18, 0.12);
+    --glow: rgba(193, 68, 14, 0.35);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #faf6f1;
+      --panel: #ffffff;
+      --panel-2: #f1ebe3;
+      --fg: #241a12;
+      --muted: #7a6a5a;
+      --faint: #b6a795;
+      --accent: #c1440e;
+      --accent-dim: #c1440e;
+      --line: rgba(193, 68, 14, 0.10);
+      --line-strong: rgba(193, 68, 14, 0.30);
+      --grid: rgba(36, 26, 18, 0.08);
+      --border: rgba(36, 26, 18, 0.12);
+      --glow: rgba(193, 68, 14, 0.35);
+      color-scheme: light;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 20px;
+  }
+  h1, h2, h3 { font-family: "Inter", sans-serif; margin: 0; }
+  .wrap { max-width: 1400px; margin: 0 auto; }
+
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 18px;
+  }
+  header h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+  header .sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .theme-toggle {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .theme-toggle:hover { color: var(--fg); }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: 20px;
+  }
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  .rail {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .card h3 {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin-bottom: 10px;
+    font-weight: 600;
+  }
+
+  .stat-row { display: flex; justify-content: space-between; align-items: baseline; padding: 5px 0; }
+  .stat-row + .stat-row { border-top: 1px solid var(--border); }
+  .stat-label { font-size: 12.5px; color: var(--muted); }
+  .stat-value { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat-value.accent { color: var(--accent); }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    margin: 10px 0 4px;
+  }
+  .slider-value {
+    font-size: 17px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+  }
+  .slider-caption { font-size: 11.5px; color: var(--faint); margin-top: 2px; }
+  .range-row { display: flex; align-items: baseline; justify-content: space-between; }
+  .range-tag { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--faint); font-weight: 600; }
+
+  .toggle-btn {
+    width: 100%;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 10px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    text-align: left;
+  }
+  .toggle-btn.active { background: var(--accent-dim); color: #fff8f2; border-color: var(--accent-dim); }
+  .toggle-btn:hover:not(.active) { color: var(--fg); }
+  .status-group { display: flex; flex-direction: column; gap: 6px; }
+
+  .legend-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); padding: 3px 0; }
+  .legend-swatch { width: 18px; height: 2px; border-radius: 2px; flex: none; }
+  .legend-swatch.muted { background: var(--line-strong); }
+  .legend-swatch.hot { background: var(--accent); box-shadow: 0 0 6px var(--glow); }
+
+  .view-toggle { display: flex; gap: 6px; }
+  .view-toggle button {
+    flex: 1;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12.5px;
+    padding: 7px 8px;
+    border-radius: 7px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .view-toggle button.active { background: var(--accent-dim); color: #fff8f2; border-color: var(--accent-dim); }
+
+  .stage {
+    position: relative;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    min-width: 0;
+    overflow: hidden;
+  }
+  #chartWrap { position: relative; width: 100%; height: 560px; }
+  @media (max-width: 860px) { #chartWrap { height: 420px; } }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+  .tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    max-width: 240px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    opacity: 0;
+    transition: opacity 0.1s ease;
+    z-index: 5;
+  }
+  .tooltip.show { opacity: 1; }
+  .tooltip .name { font-weight: 700; color: var(--fg); margin-bottom: 3px; }
+  .tooltip .row { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); }
+  .tooltip .row b { color: var(--accent); font-variant-numeric: tabular-nums; font-weight: 600; }
+
+  .hint {
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    font-size: 12px;
+    color: var(--faint);
+    pointer-events: none;
+  }
+
+  .empty-chart {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; color: var(--muted);
+    text-align: center; padding: 20px;
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th {
+    text-align: left;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  thead th:hover { color: var(--fg); }
+  thead th.sorted::after { content: " \2193"; color: var(--accent); }
+  tbody td {
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--border);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  tbody td.name { font-variant-numeric: normal; white-space: normal; max-width: 260px; }
+  tbody td.name a { color: var(--fg); text-decoration: none; border-bottom: 1px solid var(--border); }
+  tbody td.name a:hover { color: var(--accent); border-color: var(--accent); }
+  tbody tr:hover { background: var(--panel-2); }
+  .table-scroll { max-height: 560px; overflow: auto; }
+  .table-caption { padding: 10px 14px; font-size: 12px; color: var(--faint); border-bottom: 1px solid var(--border); }
+
+  .lock-screen {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    z-index: 100;
+    padding: 20px;
+  }
+  .lock-card {
+    width: 100%;
+    max-width: 340px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px 24px;
+    text-align: center;
+  }
+  .lock-card h1 { font-size: 18px; margin-bottom: 4px; }
+  .lock-card p { font-size: 13px; color: var(--muted); margin-bottom: 18px; }
+  .lock-card input[type="password"] {
+    width: 100%;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--fg);
+    font-size: 15px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    margin-bottom: 10px;
+  }
+  .lock-card button {
+    width: 100%;
+    background: var(--accent-dim);
+    color: #fff8f2;
+    border: none;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 11px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .lock-card button:disabled { opacity: 0.6; cursor: default; }
+  .lock-error { font-size: 12.5px; color: var(--accent); margin-top: 10px; min-height: 16px; }
+</style>
+
+<div class="lock-screen" id="lockScreen">
+  <form class="lock-card" id="lockForm">
+    <h1>Donor Journeys</h1>
+    <p>This page contains donor giving history. Enter the password to view it.</p>
+    <input type="password" id="lockPassword" placeholder="Password" autocomplete="current-password" autofocus>
+    <button type="submit" id="lockSubmit">Unlock</button>
+    <div class="lock-error" id="lockError"></div>
+  </form>
+</div>
+
+<div class="wrap" id="app" hidden>
+  <header>
+    <div>
+      <h1>Donor Journeys</h1>
+      <div class="sub">Cumulative giving over time, one line per household</div>
+    </div>
+    <button class="theme-toggle" id="themeToggle" type="button">Toggle theme</button>
+  </header>
+
+  <div class="layout">
+    <div class="rail">
+      <div class="card">
+        <h3>Lifetime giving range</h3>
+        <div class="range-row">
+          <span class="range-tag">Min</span>
+          <span class="slider-value" id="minLabel">$1,000</span>
+        </div>
+        <input type="range" id="minSlider" min="0" max="1000" value="0" step="1">
+        <div class="range-row" style="margin-top:10px;">
+          <span class="range-tag">Max</span>
+          <span class="slider-value" id="maxLabel">no cap</span>
+        </div>
+        <input type="range" id="maxSlider" min="0" max="1000" value="1000" step="1">
+        <div class="slider-caption">Narrow to a band, e.g. mid-level donors only, or isolate your highest-value journeys</div>
+      </div>
+
+      <div class="card">
+        <h3>Donor status</h3>
+        <div class="status-group">
+          <button class="toggle-btn active" type="button" data-status="all">All households</button>
+          <button class="toggle-btn" type="button" data-status="lapsed">Lapsed only (no gift in 2+ yrs)</button>
+          <button class="toggle-btn" type="button" data-status="reengaged">Lapsed &amp; reengaged</button>
+        </div>
+        <div class="slider-caption" style="margin-top:8px;" id="statusCaption">Matches the renewal-risk model's active-donor window.</div>
+      </div>
+
+      <div class="card">
+        <h3>Trajectory</h3>
+        <div class="view-toggle">
+          <button id="modeCumBtn" class="active" type="button">Cumulative</button>
+          <button id="modeAnnualBtn" type="button">Annual giving</button>
+        </div>
+        <div class="slider-caption" style="margin-top:8px;" id="modeCaption">Running lifetime total &mdash; always climbing, best for spotting new momentum.</div>
+      </div>
+
+      <div class="card">
+        <h3>In view</h3>
+        <div class="stat-row"><span class="stat-label">Households shown</span><span class="stat-value accent" id="statCount">&ndash;</span></div>
+        <div class="stat-row"><span class="stat-label">Giving represented</span><span class="stat-value" id="statTotal">&ndash;</span></div>
+        <div class="stat-row"><span class="stat-label">Median lifetime gift</span><span class="stat-value" id="statMedian">&ndash;</span></div>
+      </div>
+
+      <div class="card">
+        <h3>Reading the chart</h3>
+        <div class="legend-row"><span class="legend-swatch muted"></span> every household, faint</div>
+        <div class="legend-row"><span class="legend-swatch hot"></span> hover or tap to trace one</div>
+        <div class="slider-caption" style="margin-top:4px;">Click a line, or a name in the table, to open that household in Salesforce.</div>
+        <div class="slider-caption" style="margin-top:8px;">Vertical axis is log-scaled. In Annual mode, a line dropping toward the floor means that year had little or no giving &mdash; the real signal for a downward trajectory.</div>
+      </div>
+
+      <div class="card">
+        <h3>View</h3>
+        <div class="view-toggle">
+          <button id="viewChartBtn" class="active" type="button">Chart</button>
+          <button id="viewTableBtn" type="button">Table</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div id="chartWrap">
+        <canvas id="chart"></canvas>
+        <div class="hint" id="chartHint">Hover a line, or tap on touch</div>
+        <div class="tooltip" id="tooltip"></div>
+        <div class="empty-chart" id="emptyState" hidden>No households clear this threshold.</div>
+      </div>
+      <div id="tableWrap" hidden>
+        <div class="table-caption" id="tableCaption"></div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th data-key="name">Household</th>
+                <th data-key="total" class="sorted">Lifetime giving</th>
+                <th data-key="n_gifts">Gifts</th>
+                <th data-key="first">First gift</th>
+                <th data-key="last">Last gift</th>
+                <th data-key="days_since_last">Days since</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var root = document.documentElement;
+  var themeBtn = document.getElementById("themeToggle");
+  themeBtn.addEventListener("click", function () {
+    var cur = root.getAttribute("data-theme");
+    var isDark = cur ? cur === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    root.setAttribute("data-theme", isDark ? "light" : "dark");
+  });
+
+  var state = {
+    data: null,
+    minThreshold: 1000,
+    maxThreshold: Infinity,
+    status: "all",
+    mode: "cum",
+    filtered: [],
+    hover: null,
+    view: "chart"
+  };
+
+  var SF_BASE = "https://curebound.lightning.force.com/lightning/r/Account/";
+  function salesforceUrl(id) { return SF_BASE + id + "/view"; }
+
+  var moneyFmt = function (v, compact) {
+    if (compact) {
+      if (v >= 1000000) return "$" + (v / 1000000).toFixed(v >= 10000000 ? 0 : 1) + "M";
+      if (v >= 1000) return "$" + (v / 1000).toFixed(v >= 10000 ? 0 : 1) + "k";
+      return "$" + Math.round(v);
+    }
+    return "$" + Math.round(v).toLocaleString("en-US");
+  };
+
+  function onDataLoaded(json) {
+    state.data = json;
+    state.sliderMin = json.meta.base_threshold;
+    state.sliderMax = json.meta.max_total;
+    state.maxThreshold = Infinity;
+    document.getElementById("minSlider").value = 0;
+    document.getElementById("maxSlider").value = 1000;
+    applyFilters();
+    initTable();
+  }
+
+  // ---- password-gated decryption (PBKDF2 + AES-GCM, Web Crypto) ----
+  // journeys.enc.json ships as ciphertext only; nothing readable is served
+  // until the correct password is entered in this browser.
+  function base64ToBytes(b64) {
+    var bin = atob(b64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+
+  var encPayload = null;
+  var encFetch = fetch("journeys.enc.json").then(function (r) { return r.json(); }).then(function (p) {
+    encPayload = p;
+  }).catch(function (err) {
+    document.getElementById("lockError").textContent = "Could not load data file.";
+    console.error(err);
+  });
+
+  var lockForm = document.getElementById("lockForm");
+  var lockPassword = document.getElementById("lockPassword");
+  var lockSubmit = document.getElementById("lockSubmit");
+  var lockError = document.getElementById("lockError");
+
+  lockForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    lockSubmit.disabled = true;
+    lockError.textContent = "";
+    encFetch.then(function () {
+      if (!encPayload) { lockError.textContent = "Data file not loaded yet, try again."; lockSubmit.disabled = false; return; }
+      return tryDecrypt(lockPassword.value, encPayload).then(function (json) {
+        document.getElementById("lockScreen").hidden = true;
+        document.getElementById("app").hidden = false;
+        onDataLoaded(json);
+      }).catch(function () {
+        lockError.textContent = "Incorrect password.";
+        lockSubmit.disabled = false;
+        lockPassword.value = "";
+        lockPassword.focus();
+      });
+    });
+  });
+
+  async function tryDecrypt(password, payload) {
+    var enc = new TextEncoder();
+    var salt = base64ToBytes(payload.salt);
+    var iv = base64ToBytes(payload.iv);
+    var ciphertext = base64ToBytes(payload.ciphertext);
+    var baseKey = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]);
+    var key = await crypto.subtle.deriveKey(
+      { name: "PBKDF2", salt: salt, iterations: payload.iterations, hash: "SHA-256" },
+      baseKey,
+      { name: "AES-GCM", length: 256 },
+      false,
+      ["decrypt"]
+    );
+    var plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv: iv }, key, ciphertext);
+    var text = new TextDecoder().decode(plainBuf);
+    return JSON.parse(text);
+  }
+
+  // ---- min/max range sliders (log-scaled) ----
+  var minSlider = document.getElementById("minSlider");
+  var maxSlider = document.getElementById("maxSlider");
+  function sliderToThreshold(pos) {
+    var t0 = Math.log10(state.sliderMin);
+    var t1 = Math.log10(Math.max(state.sliderMax, state.sliderMin * 10));
+    var frac = pos / 1000;
+    return Math.round(Math.pow(10, t0 + frac * (t1 - t0)));
+  }
+  minSlider.addEventListener("input", function () {
+    if (Number(minSlider.value) > Number(maxSlider.value)) minSlider.value = maxSlider.value;
+    state.minThreshold = sliderToThreshold(Number(minSlider.value));
+    applyFilters();
+  });
+  maxSlider.addEventListener("input", function () {
+    if (Number(maxSlider.value) < Number(minSlider.value)) maxSlider.value = minSlider.value;
+    state.maxThreshold = Number(maxSlider.value) >= 1000 ? Infinity : sliderToThreshold(Number(maxSlider.value));
+    applyFilters();
+  });
+
+  var statusBtns = document.querySelectorAll(".status-group .toggle-btn");
+  var statusCaption = document.getElementById("statusCaption");
+  var STATUS_CAPTIONS = {
+    all: "Matches the renewal-risk model's active-donor window.",
+    lapsed: "No gift in 2+ years, as of today — matches the renewal-risk model's active-donor window.",
+    reengaged: "Had a 2+ year gap at some point, then gave again — whether or not they're currently active."
+  };
+  statusBtns.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      state.status = btn.getAttribute("data-status");
+      statusBtns.forEach(function (b) { b.classList.toggle("active", b === btn); });
+      statusCaption.textContent = STATUS_CAPTIONS[state.status];
+      applyFilters();
+    });
+  });
+
+  var modeCumBtn = document.getElementById("modeCumBtn");
+  var modeAnnualBtn = document.getElementById("modeAnnualBtn");
+  var modeCaption = document.getElementById("modeCaption");
+  modeCumBtn.addEventListener("click", function () { setMode("cum"); });
+  modeAnnualBtn.addEventListener("click", function () { setMode("annual"); });
+  function setMode(m) {
+    state.mode = m;
+    state.hover = null;
+    modeCumBtn.classList.toggle("active", m === "cum");
+    modeAnnualBtn.classList.toggle("active", m === "annual");
+    modeCaption.textContent = m === "cum"
+      ? "Running lifetime total — always climbing, best for spotting new momentum."
+      : "Total given each calendar year — this is the view that actually shows a decline.";
+    layout();
+    draw();
+  }
+
+  function applyFilters() {
+    if (!state.data) return;
+    state.filtered = state.data.accounts.filter(function (a) {
+      if (a.total < state.minThreshold || a.total > state.maxThreshold) return false;
+      if (state.status === "lapsed" && a.days_since_last < state.data.meta.lapsed_days) return false;
+      if (state.status === "reengaged" && !a.reengaged) return false;
+      return true;
+    });
+    document.getElementById("minLabel").textContent = moneyFmt(state.minThreshold, true);
+    document.getElementById("maxLabel").textContent = state.maxThreshold === Infinity ? "no cap" : moneyFmt(state.maxThreshold, true);
+    document.getElementById("statCount").textContent = state.filtered.length.toLocaleString("en-US");
+    var sum = state.filtered.reduce(function (s, a) { return s + a.total; }, 0);
+    document.getElementById("statTotal").textContent = moneyFmt(sum, true);
+    var mTotals = state.filtered.map(function (a) { return a.total; }).sort(function (a, b) { return a - b; });
+    document.getElementById("statMedian").textContent = mTotals.length ? moneyFmt(mTotals[Math.floor(mTotals.length / 2)], true) : "–";
+    document.getElementById("emptyState").hidden = state.filtered.length > 0;
+    layout();
+    draw();
+    if (state.view === "table") renderTable();
+  }
+
+  // ---- canvas chart ----
+  var canvas = document.getElementById("chart");
+  var ctx = canvas.getContext("2d");
+  var wrap = document.getElementById("chartWrap");
+  var tooltip = document.getElementById("tooltip");
+  var PAD = { top: 20, right: 24, bottom: 30, left: 56 };
+  var scale = { x0: 0, x1: 1, y0: 0, y1: 1, w: 0, h: 0, dpr: 1 };
+
+  // Returns [ [timeMs, value], ... ] for the account in the current trajectory mode.
+  // Annual mode floors zero-giving years just under the real minimum so a lapse
+  // year visibly drops the line toward the bottom of the chart.
+  function getSeries(a) {
+    if (state.mode === "cum") {
+      return a.points.map(function (p) { return [new Date(p[0]).getTime(), p[1]]; });
+    }
+    var floor = state.data.meta.min_yearly_val / 2;
+    return a.yearly.map(function (p) {
+      return [new Date(p[0], 0, 1).getTime(), p[1] > 0 ? p[1] : floor];
+    });
+  }
+
+  function layout() {
+    var rect = wrap.getBoundingClientRect();
+    var dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    scale.dpr = dpr;
+    scale.w = rect.width;
+    scale.h = rect.height;
+    if (!state.data) return;
+    var m = state.data.meta;
+    if (state.mode === "cum") {
+      scale.x0 = new Date(m.min_date).getTime();
+      scale.x1 = new Date(m.max_date).getTime();
+      scale.y0 = Math.log10(Math.max(m.min_val, 1));
+      scale.y1 = Math.log10(m.max_val);
+    } else {
+      scale.x0 = new Date(m.min_year, 0, 1).getTime();
+      scale.x1 = new Date(m.max_year, 0, 1).getTime();
+      scale.y0 = Math.log10(m.min_yearly_val / 2);
+      scale.y1 = Math.log10(m.max_yearly_val);
+    }
+  }
+  function px(t) { return PAD.left + (t - scale.x0) / (scale.x1 - scale.x0) * (scale.w - PAD.left - PAD.right); }
+  function py(v) {
+    var lv = Math.log10(Math.max(v, 1e-6));
+    return scale.h - PAD.bottom - (lv - scale.y0) / (scale.y1 - scale.y0) * (scale.h - PAD.top - PAD.bottom);
+  }
+
+  function styleVar(name) { return getComputedStyle(root).getPropertyValue(name).trim(); }
+
+  function draw() {
+    ctx.save();
+    ctx.setTransform(scale.dpr, 0, 0, scale.dpr, 0, 0);
+    ctx.clearRect(0, 0, scale.w, scale.h);
+    if (!state.data || !state.filtered.length) { ctx.restore(); return; }
+
+    var grid = styleVar("--grid");
+    var faint = styleVar("--faint");
+    var lineCol = styleVar("--line");
+    var lineStrong = styleVar("--line-strong");
+    var accent = styleVar("--accent");
+    var glow = styleVar("--glow");
+
+    // y gridlines at decade marks
+    ctx.strokeStyle = grid;
+    ctx.fillStyle = faint;
+    ctx.font = "11px Inter, sans-serif";
+    ctx.textBaseline = "middle";
+    var decades = state.mode === "cum" ? [1000, 10000, 100000, 1000000, 10000000] : [10, 100, 1000, 10000, 100000, 1000000];
+    decades.forEach(function (v) {
+      var y = py(v);
+      if (y < PAD.top - 5 || y > scale.h - PAD.bottom + 5) return;
+      ctx.beginPath();
+      ctx.moveTo(PAD.left, y);
+      ctx.lineTo(scale.w - PAD.right, y);
+      ctx.stroke();
+      ctx.textAlign = "right";
+      ctx.fillText(moneyFmt(v, true), PAD.left - 8, y);
+    });
+
+    // x gridlines per year
+    var startYear = new Date(scale.x0).getFullYear();
+    var endYear = new Date(scale.x1).getFullYear();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    for (var yr = startYear; yr <= endYear; yr++) {
+      var t = new Date(yr, 0, 1).getTime();
+      if (t < scale.x0 || t > scale.x1) continue;
+      var x = px(t);
+      ctx.strokeStyle = grid;
+      ctx.beginPath();
+      ctx.moveTo(x, PAD.top);
+      ctx.lineTo(x, scale.h - PAD.bottom);
+      ctx.stroke();
+      ctx.fillStyle = faint;
+      ctx.fillText(String(yr), x, scale.h - PAD.bottom + 8);
+    }
+
+    // trajectory lines, base layer
+    ctx.lineWidth = 1;
+    var hoverAcct = state.hover;
+    for (var i = 0; i < state.filtered.length; i++) {
+      var a = state.filtered[i];
+      if (hoverAcct && a.id === hoverAcct.id) continue;
+      var series = getSeries(a);
+      ctx.strokeStyle = (hoverAcct ? lineCol : lineStrong);
+      ctx.beginPath();
+      for (var p = 0; p < series.length; p++) {
+        var x2 = px(series[p][0]);
+        var y2 = py(series[p][1]);
+        if (p === 0) ctx.moveTo(x2, y2); else ctx.lineTo(x2, y2);
+      }
+      ctx.stroke();
+    }
+
+    // highlighted line on top, glowing
+    if (hoverAcct) {
+      var hoverSeries = getSeries(hoverAcct);
+      ctx.save();
+      ctx.shadowColor = glow;
+      ctx.shadowBlur = 10;
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = accent;
+      ctx.beginPath();
+      for (var q = 0; q < hoverSeries.length; q++) {
+        var xq = px(hoverSeries[q][0]);
+        var yq = py(hoverSeries[q][1]);
+        if (q === 0) ctx.moveTo(xq, yq); else ctx.lineTo(xq, yq);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      var last = hoverSeries[hoverSeries.length - 1];
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(px(last[0]), py(last[1]), 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  // ---- hover hit-test: nearest line to cursor at cursor's x ----
+  function findNearest(mx, my) {
+    if (!state.filtered.length) return null;
+    var t = scale.x0 + (mx - PAD.left) / (scale.w - PAD.left - PAD.right) * (scale.x1 - scale.x0);
+    var best = null, bestDist = Infinity;
+    for (var i = 0; i < state.filtered.length; i++) {
+      var a = state.filtered[i];
+      var pts = getSeries(a);
+      if (t < pts[0][0] || t > pts[pts.length - 1][0]) continue;
+      // binary-ish scan (point counts are small, linear is fine)
+      var v = pts[pts.length - 1][1];
+      for (var k = 0; k < pts.length - 1; k++) {
+        var tA = pts[k][0], tB = pts[k + 1][0];
+        if (t >= tA && t <= tB) {
+          var frac = tB === tA ? 0 : (t - tA) / (tB - tA);
+          v = pts[k][1] + frac * (pts[k + 1][1] - pts[k][1]);
+          break;
+        }
+      }
+      var yPix = py(v);
+      var d = Math.abs(yPix - my);
+      if (d < bestDist) { bestDist = d; best = a; }
+    }
+    return bestDist < 26 ? best : null;
+  }
+
+  var raf = null;
+  function onPointer(clientX, clientY) {
+    var rect = canvas.getBoundingClientRect();
+    var mx = clientX - rect.left, my = clientY - rect.top;
+    if (raf) cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(function () {
+      var found = findNearest(mx, my);
+      state.hover = found;
+      draw();
+      canvas.style.cursor = found ? "pointer" : "default";
+      if (found) {
+        tooltip.classList.add("show");
+        tooltip.innerHTML =
+          '<div class="name">' + (found.name || found.id) + '</div>' +
+          '<div class="row"><span>Lifetime giving</span><b>' + moneyFmt(found.total, true) + '</b></div>' +
+          '<div class="row"><span>Gifts</span><b>' + found.n_gifts + '</b></div>' +
+          '<div class="row"><span>First &rarr; last</span><b>' + found.first + ' &rarr; ' + found.last + '</b></div>' +
+          '<div class="row" style="margin-top:4px; color: var(--accent);">Click to open in Salesforce &#8599;</div>';
+        var tw = 240, th = 108;
+        var left = mx + 16, top = my - th / 2;
+        if (left + tw > scale.w) left = mx - tw - 16;
+        top = Math.max(8, Math.min(scale.h - th - 8, top));
+        tooltip.style.left = left + "px";
+        tooltip.style.top = top + "px";
+      } else {
+        tooltip.classList.remove("show");
+      }
+    });
+  }
+  var navAnchor = document.createElement("a");
+  navAnchor.target = "_blank";
+  navAnchor.rel = "noopener";
+  navAnchor.style.display = "none";
+  document.body.appendChild(navAnchor);
+  function openInSalesforce(account) {
+    navAnchor.href = salesforceUrl(account.id);
+    navAnchor.click();
+  }
+
+  canvas.addEventListener("mousemove", function (e) { onPointer(e.clientX, e.clientY); });
+  canvas.addEventListener("mouseleave", function () {
+    state.hover = null; draw(); tooltip.classList.remove("show"); canvas.style.cursor = "default";
+  });
+  canvas.addEventListener("click", function () {
+    if (state.hover) openInSalesforce(state.hover);
+  });
+  canvas.addEventListener("touchstart", function (e) {
+    if (e.touches[0]) onPointer(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: true });
+  canvas.addEventListener("touchmove", function (e) {
+    if (e.touches[0]) onPointer(e.touches[0].clientX, e.touches[0].clientY);
+    e.preventDefault();
+  }, { passive: false });
+
+  window.addEventListener("resize", function () { layout(); draw(); });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+
+  // ---- view toggle ----
+  var chartBtn = document.getElementById("viewChartBtn");
+  var tableBtn = document.getElementById("viewTableBtn");
+  var chartWrap = document.getElementById("chartWrap");
+  var tableWrap = document.getElementById("tableWrap");
+  chartBtn.addEventListener("click", function () {
+    state.view = "chart";
+    chartBtn.classList.add("active"); tableBtn.classList.remove("active");
+    chartWrap.hidden = false; tableWrap.hidden = true;
+    layout(); draw();
+  });
+  tableBtn.addEventListener("click", function () {
+    state.view = "table";
+    tableBtn.classList.add("active"); chartBtn.classList.remove("active");
+    chartWrap.hidden = true; tableWrap.hidden = false;
+    renderTable();
+  });
+
+  // ---- table view (accessible fallback + a useful sortable list on its own) ----
+  var tableState = { key: "total", dir: -1 };
+  function initTable() {
+    var ths = document.querySelectorAll("thead th");
+    ths.forEach(function (th) {
+      th.addEventListener("click", function () {
+        var key = th.getAttribute("data-key");
+        if (tableState.key === key) { tableState.dir *= -1; } else { tableState.key = key; tableState.dir = key === "name" ? 1 : -1; }
+        ths.forEach(function (t) { t.classList.remove("sorted"); });
+        th.classList.add("sorted");
+        renderTable();
+      });
+    });
+  }
+  function renderTable() {
+    var rows = state.filtered.slice();
+    var key = tableState.key, dir = tableState.dir;
+    rows.sort(function (a, b) {
+      var av = a[key], bv = b[key];
+      if (typeof av === "string") { av = av || ""; bv = bv || ""; return dir * av.localeCompare(bv); }
+      return dir * (av - bv);
+    });
+    var rangeLabel = moneyFmt(state.minThreshold, true) + (state.maxThreshold === Infinity ? "+" : " – " + moneyFmt(state.maxThreshold, true));
+    var statusLabel = state.status === "lapsed" ? ", lapsed only" : state.status === "reengaged" ? ", lapsed & reengaged" : "";
+    document.getElementById("tableCaption").textContent =
+      rows.length.toLocaleString("en-US") + " households, " + rangeLabel + " lifetime giving" + statusLabel;
+    var body = document.getElementById("tableBody");
+    var html = "";
+    var cap = Math.min(rows.length, 500);
+    for (var i = 0; i < cap; i++) {
+      var r = rows[i];
+      html += "<tr><td class=\"name\"><a href=\"" + salesforceUrl(r.id) + "\" target=\"_blank\" rel=\"noopener\">" + (r.name || r.id) + "</a></td><td>" + moneyFmt(r.total) +
+        "</td><td>" + r.n_gifts + "</td><td>" + r.first + "</td><td>" + r.last + "</td><td>" + r.days_since_last.toLocaleString("en-US") + "</td></tr>";
+    }
+    if (rows.length > cap) {
+      html += "<tr><td colspan=\"5\" style=\"color:var(--faint); text-align:center;\">+" + (rows.length - cap) + " more &mdash; raise the threshold to narrow this down</td></tr>";
+    }
+    body.innerHTML = html;
+  }
+})();
+</script>
