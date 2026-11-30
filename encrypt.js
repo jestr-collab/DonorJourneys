@@ -1,16 +1,16 @@
-// Encrypts journeys.json into journeys.enc.json using the same Web Crypto
-// primitives (PBKDF2 + AES-GCM) the browser will use to decrypt it client-side.
+// Encrypts the site's private data with the same Web Crypto primitives
+// (PBKDF2 + AES-GCM) the browser uses to decrypt it client-side:
+//   journeys.json        -> journeys.enc.json  (Donor Journeys chart data)
+//   winback_report.html  -> report.enc.json    (win-back report, if present)
 // Run: node encrypt.js <password>
 const fs = require("fs");
 
-async function main() {
-  const password = process.argv[2];
-  if (!password) {
-    console.error("usage: node encrypt.js <password>");
-    process.exit(1);
+async function encryptFile(password, input, output) {
+  if (!fs.existsSync(input)) {
+    console.log(`skipped ${input} (not found)`);
+    return;
   }
-
-  const plaintext = fs.readFileSync("journeys.json", "utf8");
+  const plaintext = fs.readFileSync(input, "utf8");
   const enc = new TextEncoder();
 
   const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -40,8 +40,18 @@ async function main() {
     ciphertext: Buffer.from(ciphertext).toString("base64"),
   };
 
-  fs.writeFileSync("journeys.enc.json", JSON.stringify(out));
-  console.log("wrote journeys.enc.json,", Buffer.from(ciphertext).length, "bytes ciphertext");
+  fs.writeFileSync(output, JSON.stringify(out));
+  console.log(`wrote ${output},`, Buffer.from(ciphertext).length, "bytes ciphertext");
+}
+
+async function main() {
+  const password = process.argv[2];
+  if (!password) {
+    console.error("usage: node encrypt.js <password>");
+    process.exit(1);
+  }
+  await encryptFile(password, "journeys.json", "journeys.enc.json");
+  await encryptFile(password, "winback_report.html", "report.enc.json");
 }
 
 main();

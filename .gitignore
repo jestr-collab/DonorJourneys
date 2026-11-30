@@ -1,4 +1,5 @@
 journeys.json
+winback_report.html
 *.csv
 node_modules/
 .DS_Store

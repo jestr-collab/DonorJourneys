@@ -2,61 +2,28 @@
 <title>Donor Journeys</title>
 <style>
   /*
-    Layout: a fixed left control rail (threshold, stats, legend, view toggle)
-    beside a full-bleed canvas stage. On phone width the rail stacks above
-    the stage. Dark-first: thin amber trajectory lines read as "giving over
-    time" and glow convincingly against a near-black ground; a lighter
-    equivalent ships for explicit light mode / print.
+    Layout: a left filter rail, a full-bleed canvas stage in the middle, and
+    a slim right rail for the live "in view" stats. On phone width all three
+    stack. Dark-only: thin amber trajectory lines read as "giving over time"
+    and glow against a near-black ground.
   */
   :root {
-    --bg: #15100c;
-    --panel: #1d1611;
-    --panel-2: #241b15;
-    --fg: #f3ece3;
-    --muted: #a99785;
-    --faint: #6e5f52;
-    --accent: #ff8a4c;
-    --accent-dim: #c1440e;
-    --line: rgba(255, 138, 76, 0.09);
-    --line-strong: rgba(255, 138, 76, 0.22);
-    --grid: rgba(255, 255, 255, 0.07);
-    --border: rgba(255, 255, 255, 0.10);
-    --glow: rgba(255, 150, 90, 0.65);
-    color-scheme: dark;
-  }
-  :root[data-theme="light"] {
-    --bg: #faf6f1;
+    --bg: #faf9f5;
     --panel: #ffffff;
-    --panel-2: #f1ebe3;
-    --fg: #241a12;
-    --muted: #7a6a5a;
-    --faint: #b6a795;
-    --accent: #c1440e;
-    --accent-dim: #c1440e;
-    --line: rgba(193, 68, 14, 0.10);
-    --line-strong: rgba(193, 68, 14, 0.30);
-    --grid: rgba(36, 26, 18, 0.08);
-    --border: rgba(36, 26, 18, 0.12);
-    --glow: rgba(193, 68, 14, 0.35);
+    --panel-2: #f0eee6;
+    --fg: #141413;
+    --muted: #5e5d59;
+    --faint: #8a887f;
+    --accent: #d97757;
+    --accent-dim: #c6613f;
+    --line: rgba(20, 20, 19, 0.05);
+    --line-strong: rgba(217, 119, 87, 0.30);
+    --grid: rgba(20, 20, 19, 0.08);
+    --border: rgba(20, 20, 19, 0.10);
+    --glow: rgba(217, 119, 87, 0.35);
+    --activity: #6a9bcc;
+    --activity-glow: rgba(106, 155, 204, 0.45);
     color-scheme: light;
-  }
-  @media (prefers-color-scheme: light) {
-    :root:not([data-theme="dark"]) {
-      --bg: #faf6f1;
-      --panel: #ffffff;
-      --panel-2: #f1ebe3;
-      --fg: #241a12;
-      --muted: #7a6a5a;
-      --faint: #b6a795;
-      --accent: #c1440e;
-      --accent-dim: #c1440e;
-      --line: rgba(193, 68, 14, 0.10);
-      --line-strong: rgba(193, 68, 14, 0.30);
-      --grid: rgba(36, 26, 18, 0.08);
-      --border: rgba(36, 26, 18, 0.12);
-      --glow: rgba(193, 68, 14, 0.35);
-      color-scheme: light;
-    }
   }
 
   * { box-sizing: border-box; }
@@ -74,7 +41,7 @@
 
   header {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: 16px;
     flex-wrap: wrap;
@@ -84,24 +51,20 @@
   }
   header h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
   header .sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
-  .theme-toggle {
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    color: var(--muted);
-    font-size: 12px;
-    padding: 6px 12px;
-    border-radius: 999px;
-    cursor: pointer;
-  }
-  .theme-toggle:hover { color: var(--fg); }
 
   .layout {
     display: grid;
-    grid-template-columns: 260px minmax(0, 1fr);
+    grid-template-columns: 250px minmax(0, 1fr) 200px;
     gap: 20px;
+  }
+  @media (max-width: 1100px) {
+    .layout { grid-template-columns: 240px minmax(0, 1fr); }
+    .right-rail { grid-column: 1 / -1; }
+    .right-rail .card { max-width: 320px; }
   }
   @media (max-width: 860px) {
     .layout { grid-template-columns: minmax(0, 1fr); }
+    .right-rail .card { max-width: none; }
   }
 
   .rail {
@@ -162,24 +125,150 @@
   .toggle-btn:hover:not(.active) { color: var(--fg); }
   .status-group { display: flex; flex-direction: column; gap: 6px; }
 
+  .search-box { position: relative; display: flex; }
+  .search-box input {
+    flex: 1;
+    width: 100%;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--fg);
+    font-size: 13.5px;
+    padding: 9px 32px 9px 11px;
+    border-radius: 8px;
+  }
+  .search-box input:focus { outline: none; border-color: var(--accent); }
+  .search-box button {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    color: var(--faint);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 4px 6px;
+  }
+  .search-box button:hover { color: var(--fg); }
+  .search-results {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    margin-top: 4px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    max-height: 260px;
+    overflow-y: auto;
+    box-shadow: 0 10px 28px rgba(20,20,19,0.12);
+  }
+  .search-result {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 12px;
+    font-size: 13px;
+    cursor: pointer;
+    border-bottom: 1px solid var(--border);
+  }
+  .search-result:last-child { border-bottom: none; }
+  .search-result:hover, .search-result.active-result { background: var(--panel); }
+  .search-result .sr-name { color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .search-result .sr-total { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; flex: none; }
+  .search-empty { padding: 10px 12px; font-size: 12.5px; color: var(--faint); }
+
+  .selected-chip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--panel-2);
+    border: 1px solid var(--accent-dim);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-top: 8px;
+    font-size: 12.5px;
+  }
+  .selected-chip .sc-name { color: var(--fg); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .selected-chip button {
+    background: none; border: none; color: var(--faint); cursor: pointer; font-size: 16px; flex: none; padding: 0 2px;
+  }
+  .selected-chip button:hover { color: var(--fg); }
+
   .legend-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); padding: 3px 0; }
   .legend-swatch { width: 18px; height: 2px; border-radius: 2px; flex: none; }
   .legend-swatch.muted { background: var(--line-strong); }
   .legend-swatch.hot { background: var(--accent); box-shadow: 0 0 6px var(--glow); }
 
-  .view-toggle { display: flex; gap: 6px; }
+  .owner-list { display: flex; flex-direction: column; gap: 1px; max-height: 340px; overflow-y: auto; margin-top: 2px; }
+  .owner-btn {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    width: 100%;
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 400;
+    padding: 4px 2px;
+    cursor: pointer;
+    text-align: left;
+  }
+  .owner-btn .owner-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .owner-btn .owner-count { flex: none; font-variant-numeric: tabular-nums; font-size: 11px; font-weight: 400; color: var(--faint); }
+  .owner-btn.active { color: var(--accent); font-weight: 600; }
+  .owner-btn.active .owner-count { color: var(--accent); }
+  .owner-btn:hover:not(.active) { color: var(--fg); }
+
+  .text-toggle { display: flex; gap: 16px; }
+  .text-toggle button {
+    background: none;
+    border: none;
+    padding: 0;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .text-toggle button.active { color: var(--accent); font-weight: 700; }
+  .text-toggle button:hover:not(.active) { color: var(--fg); }
+
+  .view-toggle { display: flex; gap: 4px; flex: none; }
   .view-toggle button {
-    flex: 1;
+    flex: none;
     background: var(--panel-2);
     border: 1px solid var(--border);
     color: var(--muted);
-    font-size: 12.5px;
-    padding: 7px 8px;
-    border-radius: 7px;
+    font-size: 12px;
+    padding: 6px 12px;
+    border-radius: 6px;
     cursor: pointer;
     font-weight: 600;
   }
   .view-toggle button.active { background: var(--accent-dim); color: #fff8f2; border-color: var(--accent-dim); }
+  .page-tabs { display: flex; align-items: center; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+  .page-tab {
+    background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px;
+    padding: 8px 14px 10px; font: 600 13.5px Inter, -apple-system, sans-serif; color: var(--muted); cursor: pointer;
+  }
+  .page-tab:hover { color: var(--fg); }
+  .page-tab.active { color: var(--fg); border-bottom-color: var(--accent); }
+  .page-newtab { margin-left: auto; font-size: 12.5px; color: var(--accent); text-decoration: none; padding-bottom: 6px; }
+  .page-newtab:hover { text-decoration: underline; }
+  #reportWrap { position: relative; }
+  #reportFrame { display: block; width: 100%; height: calc(100vh - 96px); border: 1px solid var(--border); border-radius: 12px; background: #faf9f5; }
+  .report-msg { padding: 40px 20px; text-align: center; color: var(--muted); font-size: 14px; }
+  .header-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .header-search { position: relative; width: 300px; max-width: 100%; z-index: 30; }
+  .header-search .search-box input { padding-top: 7px; padding-bottom: 7px; font-size: 13px; }
+  .header-search .search-results { left: 0; right: 0; top: 100%; }
+  .header-sf { font-size: 12px; color: var(--accent); text-decoration: none; white-space: nowrap; }
+  .header-sf:hover { text-decoration: underline; }
+  @media (max-width: 640px) { .header-tools { width: 100%; } .header-search { flex: 1; width: auto; } }
 
   .stage {
     position: relative;
@@ -193,25 +282,76 @@
   @media (max-width: 860px) { #chartWrap { height: 420px; } }
   canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 
-  .tooltip {
-    position: absolute;
-    pointer-events: none;
+  .chart-scrubber {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    border-top: 1px solid var(--border);
     background: var(--panel-2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 9px 12px;
-    font-size: 12.5px;
-    line-height: 1.5;
-    max-width: 240px;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.35);
-    opacity: 0;
-    transition: opacity 0.1s ease;
-    z-index: 5;
   }
-  .tooltip.show { opacity: 1; }
-  .tooltip .name { font-weight: 700; color: var(--fg); margin-bottom: 3px; }
-  .tooltip .row { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); }
+  .chart-scrubber .scrubber-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--faint);
+    font-weight: 600;
+    flex: none;
+    white-space: nowrap;
+  }
+  .chart-scrubber input[type="range"] { margin: 0; flex: 1; }
+  .chart-scrubber .scrubber-value {
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+    flex: none;
+    width: 42px;
+    text-align: right;
+  }
+
+  .tooltip {
+    display: none;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 20px;
+    pointer-events: none;
+    background: rgba(255, 255, 255, 0.8);
+    backdrop-filter: blur(7px);
+    -webkit-backdrop-filter: blur(7px);
+    border-top: 1px solid var(--border);
+    padding: 10px 16px;
+    font-size: 12.5px;
+    line-height: 1.3;
+  }
+  .tooltip.show { display: flex; }
+  .tooltip .name { font-weight: 700; color: var(--fg); margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tooltip .row { display: flex; gap: 6px; color: var(--muted); white-space: nowrap; }
   .tooltip .row b { color: var(--accent); font-variant-numeric: tabular-nums; font-weight: 600; }
+
+  .activity-sub {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--fg);
+    margin-bottom: 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .activity-sub .act-dot {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--activity); flex: none;
+    box-shadow: 0 0 5px var(--activity-glow);
+  }
+  .activity-list { max-height: 300px; overflow-y: auto; }
+  .activity-empty { font-size: 12px; color: var(--faint); line-height: 1.5; }
+  .activity-list .act-row { display: flex; gap: 8px; padding: 5px 0; border-top: 1px solid var(--border); }
+  .activity-list .act-row:first-of-type { border-top: none; }
+  .activity-list .act-date { flex: none; color: var(--faint); font-variant-numeric: tabular-nums; font-size: 11px; white-space: nowrap; padding-top: 1px; }
+  .activity-list .act-subj { color: var(--muted); font-size: 12px; line-height: 1.4; }
+  .activity-list .act-more { color: var(--faint); font-size: 11px; margin-top: 4px; }
 
   .hint {
     position: absolute;
@@ -314,12 +454,35 @@
 </div>
 
 <div class="wrap" id="app" hidden>
+  <nav class="page-tabs" id="pageTabs">
+    <button type="button" class="page-tab active" data-page="journeys">Donor Journeys</button>
+    <button type="button" class="page-tab" data-page="report">Lapsed donor win-backs</button>
+    <a id="reportNewTab" class="page-newtab" href="#" target="_blank" rel="noopener" hidden>Open in new tab &#8599;</a>
+  </nav>
+  <div id="reportWrap" hidden>
+    <div class="report-msg" id="reportMsg">Loading report&hellip;</div>
+    <iframe id="reportFrame" title="Lapsed donor win-backs report" hidden></iframe>
+  </div>
   <header>
     <div>
       <h1>Donor Journeys</h1>
-      <div class="sub">Cumulative giving over time, one line per household</div>
+      <div class="sub">Giving over time, one line per household</div>
     </div>
-    <button class="theme-toggle" id="themeToggle" type="button">Toggle theme</button>
+    <div class="header-tools">
+      <div class="header-search">
+        <div class="search-box">
+          <input type="text" id="searchInput" placeholder="Find a household&hellip;" autocomplete="off">
+          <button id="searchClear" type="button" hidden>&times;</button>
+        </div>
+        <div class="search-results" id="searchResults" hidden></div>
+        <div id="searchCaption" hidden></div>
+      </div>
+      <a href="#" id="searchSfLink" class="header-sf" style="display:none;" target="_blank" rel="noopener">Salesforce &#8599;</a>
+      <div class="view-toggle">
+        <button id="viewChartBtn" class="active" type="button">Chart</button>
+        <button id="viewTableBtn" type="button">Table</button>
+      </div>
+    </div>
   </header>
 
   <div class="layout">
@@ -336,7 +499,6 @@
           <span class="slider-value" id="maxLabel">no cap</span>
         </div>
         <input type="range" id="maxSlider" min="0" max="1000" value="1000" step="1">
-        <div class="slider-caption">Narrow to a band, e.g. mid-level donors only, or isolate your highest-value journeys</div>
       </div>
 
       <div class="card">
@@ -350,45 +512,29 @@
       </div>
 
       <div class="card">
-        <h3>Trajectory</h3>
-        <div class="view-toggle">
-          <button id="modeCumBtn" class="active" type="button">Cumulative</button>
-          <button id="modeAnnualBtn" type="button">Annual giving</button>
+        <h3>Direction</h3>
+        <div class="text-toggle" id="dirToggle">
+          <button type="button" data-dir="all" class="active">All</button>
+          <button type="button" data-dir="up">Trending up</button>
+          <button type="button" data-dir="down">Trending down</button>
         </div>
-        <div class="slider-caption" style="margin-top:8px;" id="modeCaption">Running lifetime total &mdash; always climbing, best for spotting new momentum.</div>
+        <div class="slider-caption" style="margin-top:8px;" id="dirCaption">Which way each line last moved, year to year. Stopping counts as down.</div>
       </div>
 
-      <div class="card">
-        <h3>In view</h3>
-        <div class="stat-row"><span class="stat-label">Households shown</span><span class="stat-value accent" id="statCount">&ndash;</span></div>
-        <div class="stat-row"><span class="stat-label">Giving represented</span><span class="stat-value" id="statTotal">&ndash;</span></div>
-        <div class="stat-row"><span class="stat-label">Median lifetime gift</span><span class="stat-value" id="statMedian">&ndash;</span></div>
-      </div>
-
-      <div class="card">
-        <h3>Reading the chart</h3>
-        <div class="legend-row"><span class="legend-swatch muted"></span> every household, faint</div>
-        <div class="legend-row"><span class="legend-swatch hot"></span> hover or tap to trace one</div>
-        <div class="slider-caption" style="margin-top:4px;">Click a line, or a name in the table, to open that household in Salesforce.</div>
-        <div class="slider-caption" style="margin-top:8px;">Vertical axis is log-scaled. In Annual mode, a line dropping toward the floor means that year had little or no giving &mdash; the real signal for a downward trajectory.</div>
-      </div>
-
-      <div class="card">
-        <h3>View</h3>
-        <div class="view-toggle">
-          <button id="viewChartBtn" class="active" type="button">Chart</button>
-          <button id="viewTableBtn" type="button">Table</button>
-        </div>
-      </div>
     </div>
 
     <div class="stage">
       <div id="chartWrap">
         <canvas id="chart"></canvas>
         <div class="hint" id="chartHint">Hover a line, or tap on touch</div>
-        <div class="tooltip" id="tooltip"></div>
         <div class="empty-chart" id="emptyState" hidden>No households clear this threshold.</div>
       </div>
+      <div class="chart-scrubber" id="chartScrubber">
+        <span class="scrubber-label">Start year</span>
+        <input type="range" id="yearStartSlider" min="0" max="1" value="0" step="1">
+        <span class="scrubber-value" id="yearStartLabel">2013</span>
+      </div>
+      <div class="tooltip" id="tooltip"></div>
       <div id="tableWrap" hidden>
         <div class="table-caption" id="tableCaption"></div>
         <div class="table-scroll">
@@ -408,6 +554,29 @@
         </div>
       </div>
     </div>
+
+    <div class="rail right-rail">
+      <div class="card">
+        <h3>In view</h3>
+        <div class="stat-row"><span class="stat-label">Households shown</span><span class="stat-value accent" id="statCount">&ndash;</span></div>
+        <div class="stat-row"><span class="stat-label">Giving represented</span><span class="stat-value" id="statTotal">&ndash;</span></div>
+        <div class="stat-row"><span class="stat-label">Median lifetime gift</span><span class="stat-value" id="statMedian">&ndash;</span></div>
+      </div>
+
+      <div class="card">
+        <h3>Reach-out history</h3>
+        <div id="activitySub" class="activity-sub" hidden><span class="act-dot"></span><span id="activitySubName"></span></div>
+        <div class="activity-list" id="activityList">
+          <div class="activity-empty">Hover a line to see outreach history for that household here &mdash; blue dots on the chart mark when each touch happened.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Account owner</h3>
+        <div class="owner-list" id="ownerList"></div>
+        <div class="slider-caption" style="margin-top:8px;">Click a name to filter to just their households. Click again to clear.</div>
+      </div>
+    </div>
   </div>
 
 </div>
@@ -417,21 +586,19 @@
   "use strict";
 
   var root = document.documentElement;
-  var themeBtn = document.getElementById("themeToggle");
-  themeBtn.addEventListener("click", function () {
-    var cur = root.getAttribute("data-theme");
-    var isDark = cur ? cur === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-    root.setAttribute("data-theme", isDark ? "light" : "dark");
-  });
 
   var state = {
     data: null,
     minThreshold: 1000,
     maxThreshold: Infinity,
     status: "all",
-    mode: "cum",
+    direction: "all",
+    owner: null,
+    mode: "annual",
     filtered: [],
     hover: null,
+    pinned: null,
+    yearStart: null,
     view: "chart"
   };
 
@@ -454,8 +621,162 @@
     state.maxThreshold = Infinity;
     document.getElementById("minSlider").value = 0;
     document.getElementById("maxSlider").value = 1000;
+    computeTrends(json);
     applyFilters();
     initTable();
+    initSearch();
+    initYearSlider();
+    initOwnerList();
+  }
+
+  // ---- account owner filter ----
+  function initOwnerList() {
+    var listEl = document.getElementById("ownerList");
+    var owners = (state.data.meta.owners || []).slice();
+    if (!owners.length) {
+      listEl.parentElement.hidden = true;
+      return;
+    }
+    var counts = {};
+    state.data.accounts.forEach(function (a) {
+      if (a.owner) counts[a.owner] = (counts[a.owner] || 0) + 1;
+    });
+    listEl.innerHTML = owners.map(function (o) {
+      return '<button class="owner-btn" type="button" data-owner="' + o.replace(/"/g, "&quot;") + '">' +
+        '<span class="owner-name">' + o + '</span><span class="owner-count">' + (counts[o] || 0) + '</span></button>';
+    }).join("");
+    var btns = listEl.querySelectorAll(".owner-btn");
+    btns.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var o = btn.getAttribute("data-owner");
+        if (state.owner === o) {
+          state.owner = null;
+          btns.forEach(function (b) { b.classList.remove("active"); });
+        } else {
+          state.owner = o;
+          btns.forEach(function (b) { b.classList.toggle("active", b === btn); });
+        }
+        applyFilters();
+      });
+    });
+  }
+
+  // ---- x-axis start-year zoom ----
+  function initYearSlider() {
+    var m = state.data.meta;
+    state.yearStart = m.min_year;
+    var slider = document.getElementById("yearStartSlider");
+    var label = document.getElementById("yearStartLabel");
+    slider.min = m.min_year;
+    slider.max = m.max_year;
+    slider.value = m.min_year;
+    label.textContent = String(m.min_year);
+    slider.addEventListener("input", function () {
+      state.yearStart = Number(slider.value);
+      label.textContent = String(state.yearStart);
+      layout();
+      draw();
+    });
+  }
+
+  // ---- name search ----
+  function initSearch() {
+    var input = document.getElementById("searchInput");
+    var resultsEl = document.getElementById("searchResults");
+    var clearBtn = document.getElementById("searchClear");
+    var caption = document.getElementById("searchCaption");
+    var sfLink = document.getElementById("searchSfLink");
+    var activeIndex = -1;
+    var currentMatches = [];
+
+    function renderResults(matches) {
+      currentMatches = matches;
+      activeIndex = -1;
+      if (!matches.length) {
+        resultsEl.innerHTML = '<div class="search-empty">No households match that name.</div>';
+        resultsEl.hidden = false;
+        return;
+      }
+      resultsEl.innerHTML = matches.map(function (a, i) {
+        return '<div class="search-result" data-i="' + i + '">' +
+          '<span class="sr-name">' + (a.name || a.id) + '</span>' +
+          '<span class="sr-total">' + moneyFmt(a.total, true) + '</span></div>';
+      }).join("");
+      resultsEl.hidden = false;
+    }
+
+    function search(q) {
+      q = q.trim().toLowerCase();
+      if (!q) { resultsEl.hidden = true; return; }
+      var matches = state.data.accounts.filter(function (a) {
+        return (a.name || "").toLowerCase().indexOf(q) !== -1;
+      }).sort(function (a, b) { return b.total - a.total; }).slice(0, 8);
+      renderResults(matches);
+    }
+
+    function selectAccount(a) {
+      if (state.locked) setLock(null);
+      state.hover = a;
+      state.pinned = a;
+      draw();
+      input.value = a.name || a.id;
+      clearBtn.hidden = false;
+      resultsEl.hidden = true;
+      var detail = moneyFmt(a.total, true) + " lifetime \u00b7 " + a.n_gifts + " gifts \u00b7 last " + a.last;
+      caption.textContent = detail + ". Everyone else is hidden \u2014 clear the search to bring them back.";
+      sfLink.href = salesforceUrl(a.id);
+      sfLink.style.display = "block";
+    }
+
+    input.addEventListener("input", function () {
+      clearBtn.hidden = !input.value;
+      search(input.value);
+    });
+    input.addEventListener("focus", function () {
+      if (input.value && currentMatches.length) resultsEl.hidden = false;
+    });
+    input.addEventListener("keydown", function (e) {
+      if (resultsEl.hidden || !currentMatches.length) return;
+      var items = resultsEl.querySelectorAll(".search-result");
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        activeIndex = Math.min(activeIndex + 1, currentMatches.length - 1);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        activeIndex = Math.max(activeIndex - 1, 0);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        selectAccount(currentMatches[activeIndex >= 0 ? activeIndex : 0]);
+        return;
+      } else if (e.key === "Escape") {
+        resultsEl.hidden = true;
+        return;
+      } else {
+        return;
+      }
+      items.forEach(function (el, i) { el.classList.toggle("active-result", i === activeIndex); });
+    });
+    resultsEl.addEventListener("mousedown", function (e) {
+      var row = e.target.closest(".search-result");
+      if (!row) return;
+      var i = Number(row.getAttribute("data-i"));
+      if (currentMatches[i]) selectAccount(currentMatches[i]);
+    });
+    clearBtn.addEventListener("click", function () {
+      if (state.locked) setLock(null);
+      input.value = "";
+      clearBtn.hidden = true;
+      resultsEl.hidden = true;
+      state.hover = null;
+      state.pinned = null;
+      draw();
+      caption.textContent = "";
+      sfLink.style.display = "none";
+      input.focus();
+    });
+    document.addEventListener("click", function (e) {
+      if (!e.target.closest(".search-box") && !e.target.closest(".search-results")) resultsEl.hidden = true;
+    });
   }
 
   // ---- password-gated decryption (PBKDF2 + AES-GCM, Web Crypto) ----
@@ -469,6 +790,7 @@
   }
 
   var encPayload = null;
+  var unlockedPassword = null;
   var encFetch = fetch("journeys.enc.json").then(function (r) { return r.json(); }).then(function (p) {
     encPayload = p;
   }).catch(function (err) {
@@ -487,7 +809,9 @@
     lockError.textContent = "";
     encFetch.then(function () {
       if (!encPayload) { lockError.textContent = "Data file not loaded yet, try again."; lockSubmit.disabled = false; return; }
-      return tryDecrypt(lockPassword.value, encPayload).then(function (json) {
+      var pw = lockPassword.value;
+      return tryDecrypt(pw, encPayload).then(function (json) {
+        unlockedPassword = pw;
         document.getElementById("lockScreen").hidden = true;
         document.getElementById("app").hidden = false;
         onDataLoaded(json);
@@ -500,7 +824,10 @@
     });
   });
 
-  async function tryDecrypt(password, payload) {
+  function tryDecrypt(password, payload) {
+    return decryptText(password, payload).then(JSON.parse);
+  }
+  async function decryptText(password, payload) {
     var enc = new TextEncoder();
     var salt = base64ToBytes(payload.salt);
     var iv = base64ToBytes(payload.iv);
@@ -515,7 +842,7 @@
     );
     var plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv: iv }, key, ciphertext);
     var text = new TextDecoder().decode(plainBuf);
-    return JSON.parse(text);
+    return text;
   }
 
   // ---- min/max range sliders (log-scaled) ----
@@ -542,8 +869,8 @@
   var statusCaption = document.getElementById("statusCaption");
   var STATUS_CAPTIONS = {
     all: "Matches the renewal-risk model's active-donor window.",
-    lapsed: "No gift in 2+ years, as of today — matches the renewal-risk model's active-donor window.",
-    reengaged: "Had a 2+ year gap at some point, then gave again — whether or not they're currently active."
+    lapsed: "No gift in 2+ years, as of today \u2014 matches the renewal-risk model's active-donor window.",
+    reengaged: "Had a 2+ year gap at some point, then gave again \u2014 whether or not they're currently active."
   };
   statusBtns.forEach(function (btn) {
     btn.addEventListener("click", function () {
@@ -554,22 +881,54 @@
     });
   });
 
-  var modeCumBtn = document.getElementById("modeCumBtn");
-  var modeAnnualBtn = document.getElementById("modeAnnualBtn");
-  var modeCaption = document.getElementById("modeCaption");
-  modeCumBtn.addEventListener("click", function () { setMode("cum"); });
-  modeAnnualBtn.addEventListener("click", function () { setMode("annual"); });
-  function setMode(m) {
-    state.mode = m;
-    state.hover = null;
-    modeCumBtn.classList.toggle("active", m === "cum");
-    modeAnnualBtn.classList.toggle("active", m === "annual");
-    modeCaption.textContent = m === "cum"
-      ? "Running lifetime total — always climbing, best for spotting new momentum."
-      : "Total given each calendar year — this is the view that actually shows a decline.";
-    layout();
-    draw();
+
+  // ---- direction: which way did the household's line last move? ----
+  // Walks the household's yearly giving from their first gift through the
+  // last FULL year (plus the current year once they've given in it) and
+  // finds the last place the line actually went up or down. Drops to $0
+  // count as drops, so someone who stopped giving shows as down. The
+  // current year only counts once they've given in it, since a $0 so far
+  // usually just means "not yet". One giving year, or a line that never
+  // changes, has no direction.
+  function computeTrends(json) {
+    var maxYear = json.meta.max_year, lastFull = maxYear - 1;
+    json.accounts.forEach(function (a) {
+      var byYear = {};
+      (a.yearly || []).forEach(function (y) { byYear[y[0]] = (byYear[y[0]] || 0) + (y[1] > 0 ? y[1] : 0); });
+      var gaveYears = Object.keys(byYear).map(Number).filter(function (y) { return byYear[y] > 0; });
+      a.trend = "single";
+      if (!gaveYears.length) return;
+      var first = Math.min.apply(null, gaveYears);
+      var end = byYear[maxYear] > 0 ? maxYear : lastFull;
+      var pts = [];
+      for (var yr = first; yr <= end; yr++) pts.push([yr, byYear[yr] || 0]);
+      for (var i = pts.length - 1; i > 0; i--) {
+        if (pts[i][1] !== pts[i - 1][1]) {
+          a.trend = pts[i][1] > pts[i - 1][1] ? "up" : "down";
+          a.trendYears = [pts[i - 1][0], pts[i][0]];
+          a.trendPrior = pts[i - 1][1];
+          a.trendRecent = pts[i][1];
+          return;
+        }
+      }
+      if (pts.length > 1) a.trend = "flat";
+    });
+    DIR_CAPTIONS.all = "Which way each line last moved, year to year. Stopping counts as down.";
+    DIR_CAPTIONS.up = "The last time this household's yearly giving changed, it went up.";
+    DIR_CAPTIONS.down = "The last time this household's yearly giving changed, it went down, including dropping to $0. " + maxYear + " only counts once they've given this year.";
+    dirCaption.textContent = DIR_CAPTIONS[state.direction];
   }
+  var dirBtns = document.querySelectorAll("#dirToggle button");
+  var dirCaption = document.getElementById("dirCaption");
+  var DIR_CAPTIONS = { all: dirCaption.textContent, up: "", down: "" };
+  dirBtns.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      state.direction = btn.getAttribute("data-dir");
+      dirBtns.forEach(function (b) { b.classList.toggle("active", b === btn); });
+      dirCaption.textContent = DIR_CAPTIONS[state.direction];
+      applyFilters();
+    });
+  });
 
   function applyFilters() {
     if (!state.data) return;
@@ -577,16 +936,19 @@
       if (a.total < state.minThreshold || a.total > state.maxThreshold) return false;
       if (state.status === "lapsed" && a.days_since_last < state.data.meta.lapsed_days) return false;
       if (state.status === "reengaged" && !a.reengaged) return false;
+      if (state.direction !== "all" && a.trend !== state.direction) return false;
+      if (state.owner && a.owner !== state.owner) return false;
       return true;
     });
+    if (state.locked && state.locked !== state.pinned && state.filtered.indexOf(state.locked) === -1) setLock(null);
     document.getElementById("minLabel").textContent = moneyFmt(state.minThreshold, true);
     document.getElementById("maxLabel").textContent = state.maxThreshold === Infinity ? "no cap" : moneyFmt(state.maxThreshold, true);
     document.getElementById("statCount").textContent = state.filtered.length.toLocaleString("en-US");
     var sum = state.filtered.reduce(function (s, a) { return s + a.total; }, 0);
     document.getElementById("statTotal").textContent = moneyFmt(sum, true);
     var mTotals = state.filtered.map(function (a) { return a.total; }).sort(function (a, b) { return a - b; });
-    document.getElementById("statMedian").textContent = mTotals.length ? moneyFmt(mTotals[Math.floor(mTotals.length / 2)], true) : "–";
-    document.getElementById("emptyState").hidden = state.filtered.length > 0;
+    document.getElementById("statMedian").textContent = mTotals.length ? moneyFmt(mTotals[Math.floor(mTotals.length / 2)], true) : "\u2013";
+    document.getElementById("emptyState").hidden = state.filtered.length > 0 || !!state.pinned;
     layout();
     draw();
     if (state.view === "table") renderTable();
@@ -598,19 +960,77 @@
   var wrap = document.getElementById("chartWrap");
   var tooltip = document.getElementById("tooltip");
   var PAD = { top: 20, right: 24, bottom: 30, left: 56 };
+  // breathing room between the lowest plotted value and the x-axis, so
+  // lines/dots sitting on the floor of the scale aren't clipped
+  var PLOT_INSET_BOTTOM = 14;
   var scale = { x0: 0, x1: 1, y0: 0, y1: 1, w: 0, h: 0, dpr: 1 };
 
   // Returns [ [timeMs, value], ... ] for the account in the current trajectory mode.
   // Annual mode floors zero-giving years just under the real minimum so a lapse
   // year visibly drops the line toward the bottom of the chart.
+  // A household's own last data point almost never lands on "today" — most
+  // gave a while ago. Without an explicit hold-flat continuation, every line
+  // just stops dead well short of the chart's right edge (which extends to
+  // the latest activity/gift across ALL households), leaving most of the
+  // canvas looking empty. So every series gets one synthetic trailing point
+  // at "today" holding the last known value — drawn dashed, never solid, so
+  // it never reads as a new real data point. `series.realEndT` records where
+  // the real data actually stops, for anything that needs to tell the two apart.
   function getSeries(a) {
+    var raw;
     if (state.mode === "cum") {
-      return a.points.map(function (p) { return [new Date(p[0]).getTime(), p[1]]; });
+      raw = a.points.map(function (p) { return [new Date(p[0]).getTime(), p[1]]; });
+    } else {
+      var floor = state.data.meta.min_yearly_val / 2;
+      var maxYear = state.data.meta.max_year;
+      // the current year only gets a point once the household has given in
+      // it; until then their journey ends at their last full year rather
+      // than diving to $0 for a year that isn't over yet
+      raw = a.yearly.filter(function (p) {
+        return !(p[0] === maxYear && !(p[1] > 0));
+      }).map(function (p) {
+        var yr = p[0], val = p[1] > 0 ? p[1] : floor;
+        if (yr === maxYear) {
+          // the current year isn't over, so its total is only known as of
+          // whenever this household's last gift actually landed — anchoring
+          // it at Jan 1 (like a completed year) made a gift from late in the
+          // year look like it happened back in January. Anchor at that real
+          // gift date instead; the held-flat-to-today extension then carries
+          // it forward from there, same as any other stale last-known value.
+          var yearGifts = a.points.filter(function (pt) {
+            return new Date(pt[0]).getFullYear() === yr;
+          });
+          var anchorT = yearGifts.length
+            ? Math.max.apply(null, yearGifts.map(function (pt) { return new Date(pt[0]).getTime(); }))
+            : new Date(yr, 0, 1).getTime();
+          return [anchorT, val];
+        }
+        return [new Date(yr, 0, 1).getTime(), val];
+      });
     }
-    var floor = state.data.meta.min_yearly_val / 2;
-    return a.yearly.map(function (p) {
-      return [new Date(p[0], 0, 1).getTime(), p[1] > 0 ? p[1] : floor];
-    });
+    // the line simply stops at the household's last point: no held-flat
+    // continuation out to today
+    var series = raw;
+    series.realEndT = raw[raw.length - 1][0];
+    return series;
+  }
+  // splits a getSeries() result into { realCount, hasExt } — realCount is how
+  // many of its points are real data; the rest (if hasExt) is the synthetic
+  // flat hold out to today
+  function seriesSplit(series) {
+    var hasExt = series.length > 0 && series[series.length - 1][0] !== series.realEndT;
+    return { realCount: hasExt ? series.length - 1 : series.length, hasExt: hasExt };
+  }
+
+  // the true calendar span to plot, widened (never narrowed) to cover every
+  // logged activity date so a reach-out near "today" is never clipped off
+  // the right edge just because the last gift or a year boundary falls short
+  function activityTimeBounds(m) {
+    var minTs = new Date(m.min_date).getTime();
+    var maxTs = new Date(m.max_date).getTime();
+    if (m.min_activity_date) minTs = Math.min(minTs, new Date(m.min_activity_date).getTime());
+    if (m.max_activity_date) maxTs = Math.max(maxTs, new Date(m.max_activity_date).getTime());
+    return { min: minTs, max: maxTs };
   }
 
   function layout() {
@@ -623,31 +1043,95 @@
     scale.h = rect.height;
     if (!state.data) return;
     var m = state.data.meta;
+    var yearStart = state.yearStart || m.min_year;
+    var bounds = activityTimeBounds(m);
     if (state.mode === "cum") {
-      scale.x0 = new Date(m.min_date).getTime();
-      scale.x1 = new Date(m.max_date).getTime();
+      scale.x0 = Math.max(bounds.min, new Date(yearStart, 0, 1).getTime());
+      scale.x1 = bounds.max;
       scale.y0 = Math.log10(Math.max(m.min_val, 1));
       scale.y1 = Math.log10(m.max_val);
     } else {
-      scale.x0 = new Date(m.min_year, 0, 1).getTime();
-      scale.x1 = new Date(m.max_year, 0, 1).getTime();
+      scale.x0 = new Date(Math.max(yearStart, m.min_year), 0, 1).getTime();
+      scale.x1 = Math.max(new Date(m.max_year, 0, 1).getTime(), bounds.max);
       scale.y0 = Math.log10(m.min_yearly_val / 2);
       scale.y1 = Math.log10(m.max_yearly_val);
     }
+    if (scale.x1 <= scale.x0) scale.x1 = scale.x0 + 1;
+  }
+  // the on-screen y-pixel of a [time, value] series at time t, clamped to the
+  // series' own range. The axis is log-scaled, so the rendered polyline is a
+  // straight line in PIXEL space between py(vA) and py(vB) — interpolating
+  // the raw dollar values first (then log-mapping) lands off that line,
+  // which is why activity dots used to float above/below it.
+  function seriesPixelY(series, t) {
+    if (t <= series[0][0]) return py(series[0][1]);
+    if (t >= series[series.length - 1][0]) return py(series[series.length - 1][1]);
+    for (var k = 0; k < series.length - 1; k++) {
+      var tA = series[k][0], tB = series[k + 1][0];
+      if (t >= tA && t <= tB) {
+        var frac = tB === tA ? 0 : (t - tA) / (tB - tA);
+        var yA = py(series[k][1]), yB = py(series[k + 1][1]);
+        return yA + frac * (yB - yA);
+      }
+    }
+    return py(series[series.length - 1][1]);
   }
   function px(t) { return PAD.left + (t - scale.x0) / (scale.x1 - scale.x0) * (scale.w - PAD.left - PAD.right); }
   function py(v) {
     var lv = Math.log10(Math.max(v, 1e-6));
-    return scale.h - PAD.bottom - (lv - scale.y0) / (scale.y1 - scale.y0) * (scale.h - PAD.top - PAD.bottom);
+    return scale.h - PAD.bottom - PLOT_INSET_BOTTOM - (lv - scale.y0) / (scale.y1 - scale.y0) * (scale.h - PAD.top - PAD.bottom - PLOT_INSET_BOTTOM);
   }
 
   function styleVar(name) { return getComputedStyle(root).getPropertyValue(name).trim(); }
+
+  // ---- adaptive x-axis ticks: years when zoomed out, months when zoomed in,
+  // so the timeline stays easy to read at any "start year" slider position ----
+  var MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function monthsBetween(t0, t1) {
+    var d0 = new Date(t0), d1 = new Date(t1);
+    return (d1.getFullYear() - d0.getFullYear()) * 12 + (d1.getMonth() - d0.getMonth());
+  }
+  function pickStepMonths(totalMonths) {
+    var steps = [1, 2, 3, 6, 12, 24, 36, 60, 120, 240];
+    var target = 9;
+    for (var i = 0; i < steps.length; i++) {
+      if (totalMonths / steps[i] <= target) return steps[i];
+    }
+    return steps[steps.length - 1];
+  }
+  function buildXTicks() {
+    var totalMonths = Math.max(1, monthsBetween(scale.x0, scale.x1));
+    var step = pickStepMonths(totalMonths);
+    var ticks = [];
+    if (step >= 12) {
+      var yearsStep = step / 12;
+      var y = Math.floor(new Date(scale.x0).getFullYear() / yearsStep) * yearsStep;
+      while (new Date(y, 0, 1).getTime() < scale.x0) y += yearsStep;
+      for (; new Date(y, 0, 1).getTime() <= scale.x1; y += yearsStep) {
+        ticks.push({ t: new Date(y, 0, 1).getTime(), label: String(y), major: true });
+      }
+    } else {
+      var d0 = new Date(scale.x0);
+      var cy = d0.getFullYear();
+      var cm = Math.floor(d0.getMonth() / step) * step;
+      var t = new Date(cy, cm, 1).getTime();
+      while (t < scale.x0) { cm += step; if (cm >= 12) { cm -= 12; cy++; } t = new Date(cy, cm, 1).getTime(); }
+      while (t <= scale.x1) {
+        var isJan = cm === 0;
+        ticks.push({ t: t, label: isJan ? String(cy) : MONTH_ABBR[cm], major: isJan });
+        cm += step;
+        if (cm >= 12) { cm -= 12; cy++; }
+        t = new Date(cy, cm, 1).getTime();
+      }
+    }
+    return ticks;
+  }
 
   function draw() {
     ctx.save();
     ctx.setTransform(scale.dpr, 0, 0, scale.dpr, 0, 0);
     ctx.clearRect(0, 0, scale.w, scale.h);
-    if (!state.data || !state.filtered.length) { ctx.restore(); return; }
+    if (!state.data || (!state.filtered.length && !state.pinned)) { ctx.restore(); return; }
 
     var grid = styleVar("--grid");
     var faint = styleVar("--faint");
@@ -655,6 +1139,30 @@
     var lineStrong = styleVar("--line-strong");
     var accent = styleVar("--accent");
     var glow = styleVar("--glow");
+    var m = state.data.meta;
+
+    // shade the still-in-progress current year in Annual mode — a huge chunk
+    // of households will show "$0" there simply because the year isn't over
+    // yet, which otherwise reads as a mass, sudden lapse across everyone
+    if (state.mode === "annual") {
+      var ytdStart = new Date(m.max_year, 0, 1).getTime();
+      if (ytdStart < scale.x1) {
+        var bandX0 = Math.max(px(ytdStart), PAD.left);
+        var bandX1 = scale.w - PAD.right;
+        if (bandX1 > bandX0) {
+          ctx.fillStyle = "rgba(20,20,19,0.035)";
+          ctx.fillRect(bandX0, PAD.top, bandX1 - bandX0, scale.h - PAD.top - PAD.bottom);
+          ctx.save();
+          ctx.font = "10.5px Inter, sans-serif";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "top";
+          ctx.fillStyle = faint;
+          ctx.globalAlpha = 0.85;
+          ctx.fillText(m.max_year + " year-to-date \u2014 not a full year yet", bandX0 + 6, PAD.top + 5);
+          ctx.restore();
+        }
+      }
+    }
 
     // y gridlines at decade marks
     ctx.strokeStyle = grid;
@@ -673,51 +1181,84 @@
       ctx.fillText(moneyFmt(v, true), PAD.left - 8, y);
     });
 
-    // x gridlines per year
-    var startYear = new Date(scale.x0).getFullYear();
-    var endYear = new Date(scale.x1).getFullYear();
+    // x gridlines — adaptive month/year ticks so the timeline reads cleanly
+    // whether you're zoomed out to the full history or into the last year
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
-    for (var yr = startYear; yr <= endYear; yr++) {
-      var t = new Date(yr, 0, 1).getTime();
-      if (t < scale.x0 || t > scale.x1) continue;
-      var x = px(t);
-      ctx.strokeStyle = grid;
+    var xTicks = buildXTicks();
+    xTicks.forEach(function (tick) {
+      var x = px(tick.t);
+      ctx.strokeStyle = tick.major ? grid : "rgba(20,20,19,0.04)";
       ctx.beginPath();
       ctx.moveTo(x, PAD.top);
       ctx.lineTo(x, scale.h - PAD.bottom);
       ctx.stroke();
+      ctx.font = tick.major ? "11px Inter, sans-serif" : "10.5px Inter, sans-serif";
       ctx.fillStyle = faint;
-      ctx.fillText(String(yr), x, scale.h - PAD.bottom + 8);
-    }
+      ctx.globalAlpha = tick.major ? 1 : 0.65;
+      ctx.fillText(tick.label, x, scale.h - PAD.bottom + 8);
+      ctx.globalAlpha = 1;
+    });
 
-    // trajectory lines, base layer
-    ctx.lineWidth = 1;
+    // clip all data drawing to the plot rectangle so a zoomed-in start year
+    // (or a line that predates it) never bleeds into the axis label gutter
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(PAD.left, PAD.top, scale.w - PAD.left - PAD.right, scale.h - PAD.top - PAD.bottom);
+    ctx.clip();
+
     var hoverAcct = state.hover;
-    for (var i = 0; i < state.filtered.length; i++) {
-      var a = state.filtered[i];
-      if (hoverAcct && a.id === hoverAcct.id) continue;
-      var series = getSeries(a);
-      ctx.strokeStyle = (hoverAcct ? lineCol : lineStrong);
-      ctx.beginPath();
-      for (var p = 0; p < series.length; p++) {
-        var x2 = px(series[p][0]);
-        var y2 = py(series[p][1]);
-        if (p === 0) ctx.moveTo(x2, y2); else ctx.lineTo(x2, y2);
+
+    if (!state.pinned) {
+      // trajectory lines, base layer
+      ctx.lineWidth = 1;
+      for (var i = 0; i < state.filtered.length; i++) {
+        var a = state.filtered[i];
+        if (hoverAcct && a.id === hoverAcct.id) continue;
+        var series = getSeries(a);
+        var split = seriesSplit(series);
+        ctx.strokeStyle = (hoverAcct ? lineCol : lineStrong);
+        ctx.beginPath();
+        for (var p = 0; p < split.realCount; p++) {
+          var x2 = px(series[p][0]);
+          var y2 = py(series[p][1]);
+          if (p === 0) ctx.moveTo(x2, y2); else ctx.lineTo(x2, y2);
+        }
+        ctx.stroke();
+        if (split.hasExt) {
+          ctx.save();
+          ctx.setLineDash([2, 3]);
+          ctx.globalAlpha = 0.6;
+          ctx.beginPath();
+          ctx.moveTo(px(series[split.realCount - 1][0]), py(series[split.realCount - 1][1]));
+          ctx.lineTo(px(series[series.length - 1][0]), py(series[series.length - 1][1]));
+          ctx.stroke();
+          ctx.restore();
+        }
       }
-      ctx.stroke();
     }
 
-    // highlighted line on top, glowing
-    if (hoverAcct) {
-      var hoverSeries = getSeries(hoverAcct);
+    // highlighted / pinned line on top, glowing — always drawn when pinned,
+    // otherwise only while actively hovered
+    var emphasized = state.pinned || hoverAcct;
+    if (emphasized) {
+      var hoverSeries = getSeries(emphasized);
+      var hoverSplit = seriesSplit(hoverSeries);
+
+      // Continuous line through the real data, same as before, plus a dot at
+      // every actual transaction along it (a real gift in Cumulative mode; a
+      // calendar year with real giving in Annual mode — the $0 placeholder
+      // years the series uses to keep one point per year get no dot, since
+      // nothing real happened then, but the line still runs through them).
+      var floorVal = state.data.meta.min_yearly_val / 2;
+
       ctx.save();
       ctx.shadowColor = glow;
       ctx.shadowBlur = 10;
       ctx.lineWidth = 2;
       ctx.strokeStyle = accent;
       ctx.beginPath();
-      for (var q = 0; q < hoverSeries.length; q++) {
+      for (var q = 0; q < hoverSplit.realCount; q++) {
         var xq = px(hoverSeries[q][0]);
         var yq = py(hoverSeries[q][1]);
         if (q === 0) ctx.moveTo(xq, yq); else ctx.lineTo(xq, yq);
@@ -725,44 +1266,168 @@
       ctx.stroke();
       ctx.restore();
 
-      var last = hoverSeries[hoverSeries.length - 1];
+      var realLast = hoverSeries[hoverSplit.realCount - 1];
+      if (hoverSplit.hasExt) {
+        // held-flat continuation out to today, dashed so it never reads as
+        // a new real data point
+        var extLast = hoverSeries[hoverSeries.length - 1];
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = accent;
+        ctx.globalAlpha = 0.7;
+        ctx.beginPath();
+        ctx.moveTo(px(realLast[0]), py(realLast[1]));
+        ctx.lineTo(px(extLast[0]), py(extLast[1]));
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      var realPts = [];
+      for (var ri = 0; ri < hoverSplit.realCount; ri++) {
+        var pt = hoverSeries[ri];
+        if (state.mode === "annual" && pt[1] === floorVal) continue;
+        realPts.push(pt);
+      }
+
+      ctx.save();
+      ctx.shadowColor = glow;
+      ctx.shadowBlur = 8;
       ctx.fillStyle = accent;
-      ctx.beginPath();
-      ctx.arc(px(last[0]), py(last[1]), 3, 0, Math.PI * 2);
-      ctx.fill();
+      for (var pi = 0; pi < realPts.length; pi++) {
+        ctx.beginPath();
+        ctx.arc(px(realPts[pi][0]), py(realPts[pi][1]), realPts[pi] === realLast ? 4 : 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      // orange dots mean gifts only. When the line ends on a $0 year
+      // (no giving yet / lapsed), mark the end with a small hollow gray
+      // ring instead, so the end is visible but never reads as money.
+      if (!realPts.length || realPts[realPts.length - 1] !== realLast) {
+        ctx.save();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = faint;
+        ctx.fillStyle = styleVar("--panel");
+        ctx.beginPath();
+        ctx.arc(px(realLast[0]), py(realLast[1]), 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // activity markers — outreach touches plotted right on the line, in a
+      // contrasting color, so a reach-out can be read against what happened
+      // to the giving line right after it
+      var acts = emphasized.activities || [];
+      if (acts.length) {
+        var seriesStart = hoverSeries[0][0];
+        var visibleTimes = acts.map(function (a) { return new Date(a[0]).getTime(); })
+          .filter(function (t) { return t >= scale.x0 && t <= scale.x1; });
+
+        // a thin dashed "held flat" connector when outreach started before
+        // the household's first gift — without this, those dots look like
+        // they're floating disconnected from the line. (Outreach after the
+        // last real data point is already covered by the held-flat-to-today
+        // extension drawn above.)
+        if (visibleTimes.length) {
+          var beforeTimes = visibleTimes.filter(function (t) { return t < seriesStart; });
+          if (beforeTimes.length) {
+            var minBefore = Math.min.apply(null, beforeTimes);
+            var yStart = py(hoverSeries[0][1]);
+            ctx.save();
+            ctx.setLineDash([3, 4]);
+            ctx.lineWidth = 1.25;
+            ctx.strokeStyle = accent;
+            ctx.globalAlpha = 0.45;
+            ctx.beginPath();
+            ctx.moveTo(px(minBefore), yStart);
+            ctx.lineTo(px(seriesStart), yStart);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        var activityCol = styleVar("--activity");
+        var activityGlow = styleVar("--activity-glow");
+        ctx.save();
+        ctx.shadowColor = activityGlow;
+        ctx.shadowBlur = 6;
+        for (var ai = 0; ai < acts.length; ai++) {
+          var at = new Date(acts[ai][0]).getTime();
+          if (at < scale.x0 || at > scale.x1) continue;
+          var ax = px(at), ay = seriesPixelY(hoverSeries, at);
+          ctx.beginPath();
+          ctx.fillStyle = activityCol;
+          ctx.arc(ax, ay, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = styleVar("--bg");
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
     }
 
+    ctx.restore();
     ctx.restore();
   }
 
   // ---- hover hit-test: nearest line to cursor at cursor's x ----
   function findNearest(mx, my) {
-    if (!state.filtered.length) return null;
+    var candidates = state.pinned ? [state.pinned] : state.filtered;
+    if (!candidates.length) return null;
     var t = scale.x0 + (mx - PAD.left) / (scale.w - PAD.left - PAD.right) * (scale.x1 - scale.x0);
     var best = null, bestDist = Infinity;
-    for (var i = 0; i < state.filtered.length; i++) {
-      var a = state.filtered[i];
+    for (var i = 0; i < candidates.length; i++) {
+      var a = candidates[i];
       var pts = getSeries(a);
       if (t < pts[0][0] || t > pts[pts.length - 1][0]) continue;
-      // binary-ish scan (point counts are small, linear is fine)
-      var v = pts[pts.length - 1][1];
-      for (var k = 0; k < pts.length - 1; k++) {
-        var tA = pts[k][0], tB = pts[k + 1][0];
-        if (t >= tA && t <= tB) {
-          var frac = tB === tA ? 0 : (t - tA) / (tB - tA);
-          v = pts[k][1] + frac * (pts[k + 1][1] - pts[k][1]);
-          break;
-        }
-      }
-      var yPix = py(v);
+      var yPix = seriesPixelY(pts, t);
       var d = Math.abs(yPix - my);
       if (d < bestDist) { bestDist = d; best = a; }
     }
     return bestDist < 26 ? best : null;
   }
 
+  var activitySub = document.getElementById("activitySub");
+  var activitySubName = document.getElementById("activitySubName");
+  var activityList = document.getElementById("activityList");
+  var activityPlaceholder = '<div class="activity-empty">Hover a line to see outreach history for that household here &mdash; blue dots on the chart mark when each touch happened.</div>';
+  var currentActivityAcct = null;
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function renderActivityCard(account) {
+    if (currentActivityAcct === (account ? account.id : null)) return;
+    currentActivityAcct = account ? account.id : null;
+    if (!account) {
+      activitySub.hidden = true;
+      activityList.innerHTML = activityPlaceholder;
+      return;
+    }
+    var acts = account.activities || [];
+    activitySub.hidden = false;
+    activitySubName.textContent = account.name || account.id;
+    if (!acts.length) {
+      activityList.innerHTML = '<div class="activity-empty">No logged activities for this household.</div>';
+      return;
+    }
+    var rows = acts.slice().reverse();
+    activityList.innerHTML = rows.map(function (a) {
+      var mark = a[2] ? "" : " (scheduled)";
+      return '<div class="act-row"><span class="act-date">' + a[0] + '</span><span class="act-subj">' + escapeHtml(a[1]) + mark + '</span></div>';
+    }).join("");
+  }
+
   var raf = null;
+  var lastPointer = null;
   function onPointer(clientX, clientY) {
+    lastPointer = [clientX, clientY];
+    // Space-locked: keep the current household highlighted no matter where
+    // the mouse goes (press Space or Esc again to release)
+    if (state.locked) return;
     var rect = canvas.getBoundingClientRect();
     var mx = clientX - rect.left, my = clientY - rect.top;
     if (raf) cancelAnimationFrame(raf);
@@ -774,19 +1439,14 @@
       if (found) {
         tooltip.classList.add("show");
         tooltip.innerHTML =
-          '<div class="name">' + (found.name || found.id) + '</div>' +
-          '<div class="row"><span>Lifetime giving</span><b>' + moneyFmt(found.total, true) + '</b></div>' +
-          '<div class="row"><span>Gifts</span><b>' + found.n_gifts + '</b></div>' +
-          '<div class="row"><span>First &rarr; last</span><b>' + found.first + ' &rarr; ' + found.last + '</b></div>' +
-          '<div class="row" style="margin-top:4px; color: var(--accent);">Click to open in Salesforce &#8599;</div>';
-        var tw = 240, th = 108;
-        var left = mx + 16, top = my - th / 2;
-        if (left + tw > scale.w) left = mx - tw - 16;
-        top = Math.max(8, Math.min(scale.h - th - 8, top));
-        tooltip.style.left = left + "px";
-        tooltip.style.top = top + "px";
+          '<span class="name">' + escapeHtml(found.name || found.id) + '</span>' +
+          '<span class="row"><span>Lifetime giving</span><b>' + moneyFmt(found.total, true) + '</b></span>' +
+          '<span class="row"><span>Gifts</span><b>' + found.n_gifts + '</b></span>' +
+          '<span class="row" style="color: var(--accent);">Click to open in Salesforce &#8599;</span>';
+        renderActivityCard(found);
       } else {
         tooltip.classList.remove("show");
+        renderActivityCard(null);
       }
     });
   }
@@ -802,7 +1462,9 @@
 
   canvas.addEventListener("mousemove", function (e) { onPointer(e.clientX, e.clientY); });
   canvas.addEventListener("mouseleave", function () {
-    state.hover = null; draw(); tooltip.classList.remove("show"); canvas.style.cursor = "default";
+    lastPointer = null;
+    if (state.locked) return;
+    state.hover = null; draw(); tooltip.classList.remove("show"); renderActivityCard(null); canvas.style.cursor = "default";
   });
   canvas.addEventListener("click", function () {
     if (state.hover) openInSalesforce(state.hover);
@@ -815,24 +1477,103 @@
     e.preventDefault();
   }, { passive: false });
 
+  // ---- Space to lock the hovered household in place ----
+  var chartHint = document.getElementById("chartHint");
+  var HINT_DEFAULT = "Hover a line \u00b7 press Space to lock it";
+  chartHint.textContent = HINT_DEFAULT;
+  function setLock(acct) {
+    state.locked = acct;
+    chartHint.textContent = acct
+      ? "Locked on " + (acct.name || acct.id) + " \u2014 press Space to release"
+      : HINT_DEFAULT;
+    chartHint.style.color = acct ? styleVar("--accent") : "";
+    if (!acct) {
+      // hand control back to the mouse: re-hit-test wherever it is now
+      state.hover = null;
+      tooltip.classList.remove("show");
+      renderActivityCard(null);
+      draw();
+      if (lastPointer) onPointer(lastPointer[0], lastPointer[1]);
+    }
+  }
+  document.addEventListener("keydown", function (e) {
+    var isSpace = e.code === "Space" || e.key === " ";
+    var isEsc = e.key === "Escape";
+    if (!isSpace && !isEsc) return;
+    var t = e.target;
+    var tag = (t.tagName || "").toLowerCase();
+    var typing = tag === "textarea" || t.isContentEditable ||
+      (tag === "input" && /^(text|search|password|email|number)$/i.test(t.type || "text"));
+    if (typing || state.view !== "chart") return;
+    if (state.locked) { e.preventDefault(); setLock(null); return; }
+    if (isSpace && state.hover) { e.preventDefault(); setLock(state.hover); }
+  });
+
   window.addEventListener("resize", function () { layout(); draw(); });
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+
+  // ---- page tabs: Donor Journeys | win-back report ----
+  // The report ships encrypted too (report.enc.json, same password) and is
+  // decrypted in the browser the first time its tab is opened.
+  var pageTabs = document.querySelectorAll("#pageTabs .page-tab");
+  var reportWrap = document.getElementById("reportWrap");
+  var reportFrame = document.getElementById("reportFrame");
+  var reportMsg = document.getElementById("reportMsg");
+  var reportNewTab = document.getElementById("reportNewTab");
+  var journeyEls = [document.querySelector("#app > header"), document.querySelector("#app > .layout")];
+  var reportUrl = null, reportLoading = false;
+  function loadReport() {
+    if (reportUrl || reportLoading) return;
+    reportLoading = true;
+    fetch("report.enc.json").then(function (r) {
+      if (!r.ok) throw new Error("missing");
+      return r.json();
+    }).then(function (payload) {
+      return decryptText(unlockedPassword, payload);
+    }).then(function (htmlText) {
+      reportUrl = URL.createObjectURL(new Blob([htmlText], { type: "text/html" }));
+      reportFrame.src = reportUrl;
+      reportFrame.hidden = false;
+      reportMsg.hidden = true;
+      reportNewTab.href = reportUrl;
+      reportNewTab.hidden = false;
+    }).catch(function () {
+      reportMsg.textContent = "The report isn't available right now.";
+    }).then(function () { reportLoading = false; });
+  }
+  function showPage(page) {
+    pageTabs.forEach(function (t) { t.classList.toggle("active", t.getAttribute("data-page") === page); });
+    var isReport = page === "report";
+    journeyEls.forEach(function (el) { if (el) el.hidden = isReport; });
+    reportWrap.hidden = !isReport;
+    reportNewTab.hidden = !isReport || !reportUrl;
+    if (isReport) {
+      if (state.locked) setLock(null);
+      loadReport();
+    } else {
+      layout();
+      draw();
+    }
+  }
+  pageTabs.forEach(function (t) {
+    t.addEventListener("click", function () { showPage(t.getAttribute("data-page")); });
+  });
 
   // ---- view toggle ----
   var chartBtn = document.getElementById("viewChartBtn");
   var tableBtn = document.getElementById("viewTableBtn");
   var chartWrap = document.getElementById("chartWrap");
   var tableWrap = document.getElementById("tableWrap");
+  var chartScrubber = document.getElementById("chartScrubber");
   chartBtn.addEventListener("click", function () {
     state.view = "chart";
     chartBtn.classList.add("active"); tableBtn.classList.remove("active");
-    chartWrap.hidden = false; tableWrap.hidden = true;
+    chartWrap.hidden = false; chartScrubber.hidden = false; tableWrap.hidden = true;
     layout(); draw();
   });
   tableBtn.addEventListener("click", function () {
     state.view = "table";
     tableBtn.classList.add("active"); chartBtn.classList.remove("active");
-    chartWrap.hidden = true; tableWrap.hidden = false;
+    chartWrap.hidden = true; chartScrubber.hidden = true; tableWrap.hidden = false;
     renderTable();
   });
 
@@ -858,7 +1599,7 @@
       if (typeof av === "string") { av = av || ""; bv = bv || ""; return dir * av.localeCompare(bv); }
       return dir * (av - bv);
     });
-    var rangeLabel = moneyFmt(state.minThreshold, true) + (state.maxThreshold === Infinity ? "+" : " – " + moneyFmt(state.maxThreshold, true));
+    var rangeLabel = moneyFmt(state.minThreshold, true) + (state.maxThreshold === Infinity ? "+" : " \u2013 " + moneyFmt(state.maxThreshold, true));
     var statusLabel = state.status === "lapsed" ? ", lapsed only" : state.status === "reengaged" ? ", lapsed & reengaged" : "";
     document.getElementById("tableCaption").textContent =
       rows.length.toLocaleString("en-US") + " households, " + rangeLabel + " lifetime giving" + statusLabel;
