@@ -396,6 +396,11 @@
   tbody tr:hover { background: var(--panel-2); }
   .table-scroll { max-height: 560px; overflow: auto; }
   .table-caption { padding: 10px 14px; font-size: 12px; color: var(--faint); border-bottom: 1px solid var(--border); }
+  .table-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--border); padding-right: 12px; }
+  .table-bar .table-caption { border-bottom: none; }
+  .csv-btn { flex: none; background: var(--panel-2); border: 1px solid var(--border); color: var(--fg); font: 600 12px Inter, -apple-system, sans-serif; padding: 6px 12px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+  .csv-btn:hover { border-color: var(--accent); color: var(--accent-dim); }
+  .csv-btn:disabled { opacity: 0.5; cursor: default; }
 
   .lock-screen {
     position: fixed;
@@ -536,7 +541,10 @@
       </div>
       <div class="tooltip" id="tooltip"></div>
       <div id="tableWrap" hidden>
-        <div class="table-caption" id="tableCaption"></div>
+        <div class="table-bar">
+          <div class="table-caption" id="tableCaption"></div>
+          <button type="button" class="csv-btn" id="csvBtn" title="Download every household matching the current filters">Download CSV</button>
+        </div>
         <div class="table-scroll">
           <table>
             <thead>
@@ -1591,7 +1599,8 @@
       });
     });
   }
-  function renderTable() {
+  // the filtered households in the table's current sort order
+  function sortedRows() {
     var rows = state.filtered.slice();
     var key = tableState.key, dir = tableState.dir;
     rows.sort(function (a, b) {
@@ -1599,10 +1608,65 @@
       if (typeof av === "string") { av = av || ""; bv = bv || ""; return dir * av.localeCompare(bv); }
       return dir * (av - bv);
     });
-    var rangeLabel = moneyFmt(state.minThreshold, true) + (state.maxThreshold === Infinity ? "+" : " \u2013 " + moneyFmt(state.maxThreshold, true));
-    var statusLabel = state.status === "lapsed" ? ", lapsed only" : state.status === "reengaged" ? ", lapsed & reengaged" : "";
+    return rows;
+  }
+  function filterSummary() {
+    var parts = [moneyFmt(state.minThreshold, true) + (state.maxThreshold === Infinity ? "+" : " \u2013 " + moneyFmt(state.maxThreshold, true)) + " lifetime giving"];
+    if (state.status === "lapsed") parts.push("lapsed only");
+    if (state.status === "reengaged") parts.push("lapsed & reengaged");
+    if (state.direction === "up") parts.push("trending up");
+    if (state.direction === "down") parts.push("trending down");
+    if (state.owner) parts.push("owner: " + state.owner);
+    return parts.join(", ");
+  }
+
+  // ---- CSV export: every household matching the current filters (not just
+  // the first 500 the table shows), in the table's current sort order ----
+  function csvCell(v) {
+    var s = v == null ? "" : String(v);
+    // keep Excel from treating a name like "=SUM(...)" or "-Smith" as a formula
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  var DIR_WORD = { up: "Up", down: "Down", flat: "No change", single: "One giving year", inactive: "" };
+  function exportCsv() {
+    var rows = sortedRows();
+    if (!rows.length) return;
+    var lapsedDays = state.data.meta.lapsed_days;
+    var header = ["Household", "Account ID", "Salesforce link", "Account owner", "Lifetime giving", "Gifts",
+      "First gift", "Last gift", "Days since last gift", "Lapsed (2+ yrs)", "Lapsed & reengaged",
+      "Direction", "Last change", "Outreach touches", "Last outreach"];
+    var lines = [header.map(csvCell).join(",")];
+    rows.forEach(function (a) {
+      var change = a.trendYears
+        ? a.trendYears[0] + " \u2192 " + a.trendYears[1] + ": $" + Math.round(a.trendPrior).toLocaleString("en-US") + " \u2192 $" + Math.round(a.trendRecent).toLocaleString("en-US")
+        : "";
+      var acts = a.activities || [];
+      lines.push([
+        a.name || a.id, a.id, salesforceUrl(a.id), a.owner || "", Math.round(a.total * 100) / 100, a.n_gifts,
+        a.first, a.last, a.days_since_last, a.days_since_last >= lapsedDays ? "Yes" : "No", a.reengaged ? "Yes" : "No",
+        DIR_WORD[a.trend] != null ? DIR_WORD[a.trend] : "", change, acts.length, acts.length ? acts[acts.length - 1][0] : ""
+      ].map(csvCell).join(","));
+    });
+    var blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement("a");
+    var d = new Date();
+    var stamp = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    link.href = url;
+    link.download = "donor_journeys_" + stamp + ".csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+  document.getElementById("csvBtn").addEventListener("click", exportCsv);
+
+  function renderTable() {
+    var rows = sortedRows();
     document.getElementById("tableCaption").textContent =
-      rows.length.toLocaleString("en-US") + " households, " + rangeLabel + " lifetime giving" + statusLabel;
+      rows.length.toLocaleString("en-US") + " households, " + filterSummary();
+    document.getElementById("csvBtn").disabled = !rows.length;
     var body = document.getElementById("tableBody");
     var html = "";
     var cap = Math.min(rows.length, 500);
